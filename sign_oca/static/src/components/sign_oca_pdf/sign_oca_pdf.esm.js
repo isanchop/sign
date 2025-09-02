@@ -1,10 +1,10 @@
 /** @odoo-module Qweb **/
 
 import SignOcaPdfCommon from "../sign_oca_pdf_common/sign_oca_pdf_common.esm.js";
-import {registry} from "@web/core/registry";
-import {renderToString} from "@web/core/utils/render";
+import { registry } from "@web/core/registry";
+import { renderToString } from "@web/core/utils/render";
 const SignRegistry = registry.category("sign_oca");
-import {useService} from "@web/core/utils/hooks";
+import { useService } from "@web/core/utils/hooks";
 
 export default class SignOcaPdf extends SignOcaPdfCommon {
     setup() {
@@ -111,10 +111,33 @@ export default class SignOcaPdf extends SignOcaPdfCommon {
     postIframeField(item) {
         if (item.role_id === this.info.role_id) {
             var signatureItem = super.postIframeField(...arguments);
-            signatureItem[0].append(
-                SignRegistry.get(item.field_type).generate(this, item, signatureItem)
-            );
-            return signatureItem;
+            if (signatureItem && signatureItem[0]) {
+                signatureItem[0].append(
+                    SignRegistry.get(item.field_type).generate(this, item, signatureItem)
+                );
+                return signatureItem;
+            }
+        }
+        return null;
+    }
+
+    initializeField(item, element) {
+        // Override the parent method to properly initialize fields
+        super.initializeField(item, element);
+
+        if (element && item.role_id === this.info.role_id) {
+            // Add the field to the registry and generate the appropriate component
+            try {
+                var fieldComponent = SignRegistry.get(item.field_type);
+                if (fieldComponent) {
+                    var generatedElement = fieldComponent.generate(this, item, $(element));
+                    if (generatedElement && generatedElement[0]) {
+                        element.appendChild(generatedElement[0]);
+                    }
+                }
+            } catch (error) {
+                console.error("Error initializing field:", error, item);
+            }
         }
     }
     checkFilledAll() {
@@ -130,5 +153,5 @@ export default class SignOcaPdf extends SignOcaPdfCommon {
     }
 }
 SignOcaPdf.props = {
-    to_sign: {type: Boolean, optional: true},
+    to_sign: { type: Boolean, optional: true },
 };

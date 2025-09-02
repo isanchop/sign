@@ -1,8 +1,8 @@
 /** @odoo-module Qweb **/
 
-import {SignatureDialog} from "@web/core/signature/signature_dialog";
-import {registry} from "@web/core/registry";
-import {renderToString} from "@web/core/utils/render";
+import { SignatureDialog } from "@web/core/signature/signature_dialog";
+import { registry } from "@web/core/registry";
+import { renderToString } from "@web/core/utils/render";
 
 const signatureSignOca = {
     uploadSignature: function (parent, item, signatureItem, data) {
@@ -18,12 +18,15 @@ const signatureSignOca = {
     },
     generate: function (parent, item, signatureItem) {
         var input = $(
-            renderToString("sign_oca.sign_iframe_field_signature", {item: item})
+            renderToString("sign_oca.sign_iframe_field_signature", {
+                item: item,
+                role_id: parent.info.role_id,
+            })
         )[0];
         if (item.role_id === parent.info.role_id) {
             signatureItem[0].addEventListener("focus_signature", () => {
                 var signatureOptions = {
-                    nameAndSignatureProps: {fontColor: "DarkBlue"},
+                    nameAndSignatureProps: { fontColor: "DarkBlue" },
                     defaultName: parent.info.partner.name,
                 };
                 parent.dialogService.add(SignatureDialog, {
@@ -36,7 +39,7 @@ const signatureSignOca = {
                 ev.preventDefault();
                 ev.stopPropagation();
                 var signatureOptions = {
-                    nameAndSignatureProps: {fontColor: "DarkBlue"},
+                    nameAndSignatureProps: { fontColor: "DarkBlue" },
                     defaultName: parent.info.partner.name,
                 };
                 parent.dialogService.add(SignatureDialog, {

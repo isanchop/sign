@@ -1,9 +1,9 @@
 /** @odoo-module QWeb **/
-import {_t} from "@web/core/l10n/translation";
-import {Component, onMounted, onWillStart, onWillUnmount, useRef} from "@odoo/owl";
-import {AlertDialog} from "@web/core/confirmation_dialog/confirmation_dialog";
-import {renderToString} from "@web/core/utils/render";
-import {useService} from "@web/core/utils/hooks";
+import { _t } from "@web/core/l10n/translation";
+import { Component, onMounted, onWillStart, onWillUnmount, useRef } from "@odoo/owl";
+import { AlertDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { renderToString } from "@web/core/utils/render";
+import { useService } from "@web/core/utils/hooks";
 
 export default class SignOcaPdfCommon extends Component {
     setup() {
@@ -67,8 +67,23 @@ export default class SignOcaPdfCommon extends Component {
                 .length === 0
         ) {
             this.postIframeFields();
+        } else {
+            // Ensure fields are properly initialized
+            this.ensureFieldsInitialized();
         }
         this.reviewFieldsTimeout = setTimeout(this.reviewFields.bind(this), 1000);
+    }
+
+    ensureFieldsInitialized() {
+        // Check if any fields need re-initialization
+        var self = this;
+        $.each(this.info.items, (key) => {
+            var item = this.info.items[key];
+            if (item.role_id === this.info.role_id && !this.items[item.id]) {
+                // Field was not properly initialized, re-add it
+                this.postIframeField(item);
+            }
+        });
     }
     postIframeFields() {
         this.iframe.el.contentDocument
@@ -92,17 +107,40 @@ export default class SignOcaPdfCommon extends Component {
             .getElementsByTagName("head")[0]
             .append(iframeCss);
         this.iframe.el.contentDocument.getElementsByTagName("head")[0].append(iframeJs);
-        $.each(this.info.items, (key) => {
-            this.postIframeField(this.info.items[key]);
-        });
-        $(this.iframe.el.contentDocument.getElementsByClassName("page")[0]).append(
-            $("<div class='o_sign_oca_ready'/>")
-        );
 
-        $(this.iframe.el.contentDocument.getElementById("viewer")).addClass(
-            "sign_oca_ready"
-        );
-        this.iframeLoaded.resolve();
+        // Wait for assets to load before adding fields
+        var self = this;
+        setTimeout(function () {
+            // Ensure all pages are loaded before adding fields
+            var maxRetries = 50;
+            var retry = 0;
+            
+            function addFieldsWhenReady() {
+                var pages = self.iframe.el.contentDocument.getElementsByClassName("page");
+                var expectedPages = Math.max(1, Object.keys(self.info.items).length > 0 ? 
+                    Math.max(...Object.values(self.info.items).map(item => item.page)) : 1);
+                
+                if (pages.length >= expectedPages || retry >= maxRetries) {
+                    $.each(self.info.items, (key) => {
+                        self.postIframeField(self.info.items[key]);
+                    });
+                    
+                    if (pages.length > 0) {
+                        $(pages[0]).append($("<div class='o_sign_oca_ready'/>"));
+                    }
+
+                    $(self.iframe.el.contentDocument.getElementById("viewer")).addClass(
+                        "sign_oca_ready"
+                    );
+                    self.iframeLoaded.resolve();
+                } else {
+                    retry++;
+                    setTimeout(addFieldsWhenReady, 50);
+                }
+            }
+            
+            addFieldsWhenReady();
+        }, 100);
     }
     postIframeField(item) {
         if (this.items[item.id]) {
@@ -112,14 +150,31 @@ export default class SignOcaPdfCommon extends Component {
             this.iframe.el.contentDocument.getElementsByClassName("page")[
                 item.page - 1
             ];
+        
+        if (!page) {
+            console.warn("Page " + item.page + " not found for item " + item.id);
+            return null;
+        }
+        
         var signatureItem = $(
             renderToString(this.field_template, {
                 ...item,
+                role_id: this.info.role_id,
             })
         );
-        page.append(signatureItem[0]);
-        this.items[item.id] = signatureItem[0];
-        return signatureItem;
+        
+        if (signatureItem && signatureItem[0]) {
+            page.append(signatureItem[0]);
+            this.items[item.id] = signatureItem[0];
+            
+            // Make sure the field is visible and clickable
+            signatureItem[0].style.pointerEvents = 'auto';
+            signatureItem[0].style.zIndex = '1000';
+            
+            return signatureItem;
+        }
+        
+        return null;
     }
 }
 SignOcaPdfCommon.template = "sign_oca.SignOcaPdfCommon";

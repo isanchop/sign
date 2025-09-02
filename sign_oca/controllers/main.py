@@ -9,7 +9,7 @@ from odoo.addons.portal.controllers.portal import CustomerPortal
 class SignController(http.Controller):
     @http.route("/sign_oca/get_assets.<any(css,js):ext>", type="http", auth="public")
     def get_sign_resources(self, ext):
-        bundle = "sign_oca.sign_assets"
+        bundle = "oca_sign.assets_frontend_sign"
         files, _ = request.env["ir.qweb"]._get_asset_content(bundle)
         asset = AssetsBundle(bundle, files)
         mock_attachment = getattr(asset, ext)()
