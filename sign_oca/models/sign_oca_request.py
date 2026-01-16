@@ -7,7 +7,7 @@ from base64 import b64decode, b64encode
 from hashlib import sha256
 from io import BytesIO
 
-from PyPDF2 import PdfFileReader, PdfFileWriter
+from odoo.tools.pdf import PdfFileReader, PdfFileWriter
 from reportlab.graphics.shapes import Drawing, Line, Rect
 from reportlab.lib.colors import black, transparent
 from reportlab.lib.styles import ParagraphStyle
@@ -116,6 +116,8 @@ class SignOcaRequest(models.Model):
         self.ensure_one()
         if not self.signer_id:
             return self.get_formview_action()
+        if self.state == 'draft':
+            self.action_send(sign_now=True)
         return self.signer_id.sign()
 
     @api.depends("signatory_data")
@@ -427,7 +429,7 @@ class SignOcaRequestSigner(models.Model):
                 _("Users %s has already signed the document") % self.partner_id.name
             )
         if self.request_id.state != "sent":
-            raise ValidationError(_("Request cannot be signed"))
+            raise ValidationError(_("Request cannot be signed (State: %s)") % self.request_id.state)
         self.signed_on = fields.Datetime.now()
         # current_hash = self.request_id.current_hash
         signatory_data = self.request_id.signatory_data
